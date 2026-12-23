@@ -20,6 +20,14 @@ The list of equipment is as follows:
 
 - Micro-USB to USB-A Wire Connector
 
+## Basic Theory
+
+**Radio-frequency identification (RFID)** uses a reader to communicate wirelessly with a small card or tag. The RC522 module in this project operates at 13.56 MHz and reads compatible passive cards. A card receives energy from the reader's field and returns its identifier (UID); this sketch uses that UID to recognize repeat scans. It does not read a person's identity from the card automatically.
+
+The RC522 and ESP32 communicate over **Serial Peripheral Interface (SPI)**. SPI carries data between a controller and a peripheral using a clock (SCK), controller-to-peripheral data (MOSI), peripheral-to-controller data (MISO), and a chip-select signal (SDA/SS). The sketch assigns the chip-select and reset pins separately and starts the bus with the configured ESP32 pins.
+
+A UID is useful for a classroom demonstration, but it is not proof of identity: some cards allow their UIDs to be copied or changed. Do not use this project as the sole protection for sensitive access.
+
 ## About
 
 The system reads RFID card inputs and records whether each card is checked in or checked out. The output is sent to the Serial Monitor and, when connected, to a Bluetooth terminal. The card records are stored in the ESP32's memory while the device is running.
@@ -53,6 +61,19 @@ When a card is scanned for the first time, its UID is registered in an available
 When the same card is scanned again, the system checks how long it has been checked in. If the minimum checkout time has passed, the card is marked as checked out and the total duration is displayed. If the card is scanned too soon, the checkout is rejected.
 
 The current minimum checkout time is 10 seconds. This value is mainly useful for preventing accidental double scans while testing the project.
+
+## Code Explanation
+
+The sketch is organized around a small in-memory registry of `CardRecord` entries:
+
+- **Configuration** defines the RC522 SPI pins, buzzer pin, scan cooldown, minimum checkout time, card limit, and Bluetooth device name.
+- **Setup** starts Serial output at 115200 baud, initializes SPI and the RC522, configures the buzzer, clears the registry, and starts Bluetooth.
+- **Card lookup and registration** compare each scanned UID with active records. A new UID uses the first free slot; when all five slots are occupied, the scan is rejected.
+- **Attendance handling** marks a card as checked in on its first scan. A later scan checks elapsed time with `millis()`; it is rejected before `MIN_CHECKOUT`, or marks the card checked out and prints the elapsed duration.
+- **Bluetooth commands** are read a line at a time. `STATUS` prints registered card states, `CLEAR` empties the in-memory registry, and `HELP` lists commands. Output is sent to Serial and also to Bluetooth while connected.
+- **Buzzer feedback** uses different beep patterns for check-in, check-out, rejected scans, and startup.
+
+The `loop()` function processes Bluetooth input, applies the scan cooldown, checks for a new card, handles its UID, then tells the card to halt. Times are measured from ESP32 uptime; they are not calendar timestamps. Restarting the board clears all card records.
 
 ## Hardware Connections
 
@@ -222,6 +243,9 @@ This project is licensed under the [MIT License](LICENSE). The license permits u
 
 ## References
 
-[1]: [MFRC522 Arduino library documentation](https://github.com/miguelbalboa/rfid)[2]: [Arduino core for the ESP32](https://github.com/espressif/arduino-esp32)[3]: [MFRC522 library repository](https://github.com/miguelbalboa/rfid)[4]: [MIT License](https://opensource.org/license/mit/)
+[1]: [MFRC522 Arduino library documentation](https://github.com/miguelbalboa/rfid)
+[2]: [Arduino core for the ESP32](https://github.com/espressif/arduino-esp32)
+[3]: [MFRC522 library repository](https://github.com/miguelbalboa/rfid)
+[4]: [MIT License](https://opensource.org/license/mit/)
 
 For the source code and the latest version of this project, visit the [Proj1_RFIDusingESP32 repository](https://github.com/attacker2007/Proj1_RFIDusingESP32).
